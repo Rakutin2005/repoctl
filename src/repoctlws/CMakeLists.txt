@@ -1,0 +1,25 @@
+cmake_minimum_required(VERSION 3.20)
+project(repoctlws LANGUAGES C)
+
+find_package(PkgConfig REQUIRED)
+find_package(Threads REQUIRED)
+pkg_check_modules(WS_CRYPTO REQUIRED IMPORTED_TARGET libcrypto libcrypt)
+
+add_executable(repoctlws main.c config.c auth.c)
+target_link_libraries(repoctlws PRIVATE repoctl_common PkgConfig::WS_CRYPTO Threads::Threads)
+target_compile_definitions(repoctlws PRIVATE _POSIX_C_SOURCE=200809L)
+target_compile_options(repoctlws PRIVATE ${REPOCTL_WARNINGS})
+
+if(REPOCTL_WITH_PAM)
+    find_library(PAM_LIBRARY pam REQUIRED)
+    target_link_libraries(repoctlws PRIVATE ${PAM_LIBRARY})
+    target_compile_definitions(repoctlws PRIVATE REPOCTL_WITH_PAM=1)
+endif()
+if(REPOCTL_WITH_KERBEROS)
+    pkg_check_modules(WS_GSS REQUIRED IMPORTED_TARGET krb5-gssapi)
+    target_link_libraries(repoctlws PRIVATE PkgConfig::WS_GSS)
+    target_compile_definitions(repoctlws PRIVATE REPOCTL_WITH_KERBEROS=1)
+endif()
+
+set_target_properties(repoctlws PROPERTIES C_STANDARD 17 C_EXTENSIONS OFF)
+install(TARGETS repoctlws RUNTIME DESTINATION ${CMAKE_INSTALL_SBINDIR})

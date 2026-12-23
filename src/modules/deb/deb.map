@@ -1,0 +1,8 @@
+deb_1.0 {
+    global:
+        packlib_*;
+        repolib_*;
+        deb_*;
+    local:
+        *;
+};

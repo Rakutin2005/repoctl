@@ -1,0 +1,180 @@
+package_t
+package_metadata_t
+    package_meta_ver_t
+package_architecture_t
+    (enum of CPUs architectures)
+package_parser_t
+package_content_dir_t
+package_content_file_t
+package_install_dst_t
+package_dependency_t
+    (name + version range + arch)
+packlib_script_t
+    (stage + interpreter + bytes + argv + cwd + flags)
+packlib_diff_t
+    (from + to + target + format + bytes + checksum)
+packlib_stat_t
+    (type, mode, uid, gid, mtime, symlink target)
+packlib_transaction_t
+
+package_t packlib_package_create(const package_parser_t *);
+
+package_parser_t* packlib_module_fload(const char *path);
+
+package_t packlib_package_fload(const package_parser_t *, const char *path);
+package_t packlib_package_mload(const package_parser_t *, const char *data);
+int packlib_package_fflush(const package_parser_t *, package_t *, const char *);
+int packlib_package_mflush(const package_parser_t *, package_t *, size_t *, char **);
+
+int packlib_package_install(const package_t *, package_install_dst_t);
+int packlib_package_remove(const package_t *, package_install_dst_t);
+
+int packlib_package_dependency_add(package_t *, const package_t *);
+int packlib_package_dependency_discover(const package_t *, const package_t *);
+int packlib_package_dependency_remove(package_t *, const package_t *);
+
+int packlib_package_content_root(const package_t *, package_content_dir_t *);
+int packlib_package_content_getd(const package_content_dir_t *, package_content_dir_t *, const char *);
+int packlib_package_content_getf(const package_content_dir_t *, package_content_file_t *, const char *);
+int packlib_package_content_putd(const package_content_dir_t *, const package_content_dir_t *);
+int packlib_package_content_putf(const package_content_dir_t *, const package_content_file_t *);
+
+int packlib_content_readd(const package_content_dir_t *, size_t *count, size_t **sizes, char ***names);
+int packlib_content_readf(const package_content_file_t *, size_t *, char **);
+int packlib_content_writef(const package_content_file_t *, size_t , char *);
+int packlib_content_f2fd(const package_content_file_t *, int *);
+
+/* lifecycle / ownership */
+
+package_t packlib_package_clone(const package_t *);
+int packlib_package_init(package_t *);
+void packlib_package_destroy(package_t *);
+
+void packlib_module_unload(package_parser_t *);
+package_parser_t *packlib_module_probe(const char *path);
+const char *packlib_module_name(const package_parser_t *);
+void *packlib_module_symbol(const package_parser_t *, const char *name);
+
+void packlib_content_dir_free(package_content_dir_t *);
+void packlib_content_file_free(package_content_file_t *);
+void packlib_content_readd_free(size_t *, char **);
+void packlib_content_readf_free(char *);
+void packlib_package_mflush_free(char *);
+void packlib_meta_ver_free(char *);
+
+/* metadata / version / arch */
+
+int packlib_package_meta_get(const package_t *, package_metadata_t *);
+int packlib_package_meta_set(package_t *, const package_metadata_t *);
+void packlib_metadata_free(package_metadata_t *);
+const char *packlib_package_name(const package_t *);
+int packlib_package_version(const package_t *, package_meta_ver_t *);
+package_architecture_t packlib_package_arch(const package_t *);
+int packlib_meta_ver_parse(const char *, package_meta_ver_t *);
+int packlib_meta_ver_cmp(const package_meta_ver_t *, const package_meta_ver_t *);
+char *packlib_meta_ver_str(const package_meta_ver_t *);
+const char *packlib_arch_str(package_architecture_t);
+package_architecture_t packlib_arch_parse(const char *);
+
+/* dependencies */
+
+int packlib_package_dependency_list(const package_t *, package_dependency_t **, size_t *);
+void packlib_package_dependency_list_free(package_dependency_t *, size_t);
+int packlib_package_dependency_count(const package_t *, size_t *);
+int packlib_package_dependency_satisfies(const package_t *, const package_dependency_t *);
+void packlib_package_dependency_clear(package_t *);
+
+/* scripts: data attached to a package, never executed by the library */
+
+int packlib_package_script_add(package_t *, packlib_script_stage_t,
+                               const char *interpreter,
+                               const char *script, size_t size,
+                               const char *const *argv, size_t argc,
+                               const char *cwd, unsigned flags);
+int packlib_package_script_count(const package_t *, packlib_script_stage_t, size_t *);
+int packlib_package_script_list(const package_t *, packlib_script_stage_t,
+                                packlib_script_t **, size_t *);
+void packlib_script_free(packlib_script_t *);
+void packlib_package_script_list_free(packlib_script_t *, size_t);
+int packlib_package_script_remove(package_t *, packlib_script_stage_t, size_t);
+void packlib_package_script_clear(package_t *);
+const char *packlib_script_stage_str(packlib_script_stage_t);
+packlib_script_stage_t packlib_script_stage_parse(const char *);
+
+/* diff: opaque upgrade template, not applied by the library */
+
+int packlib_package_diff_add(package_t *, const char *from, const char *to,
+                             const char *target, packlib_diff_format_t,
+                             const void *data, size_t size, const char *checksum);
+int packlib_package_diff_count(const package_t *, size_t *);
+int packlib_package_diff_list(const package_t *, packlib_diff_t **, size_t *);
+void packlib_diff_free(packlib_diff_t *);
+void packlib_package_diff_list_free(packlib_diff_t *, size_t);
+int packlib_package_diff_find(const package_t *, const char *from,
+                              const char *to, const char *target,
+                              packlib_diff_t *);
+int packlib_package_diff_remove(package_t *, size_t);
+void packlib_package_diff_clear(package_t *);
+const char *packlib_diff_format_str(packlib_diff_format_t);
+packlib_diff_format_t packlib_diff_format_parse(const char *);
+
+/* content: create / delete / lookup / stat / streaming */
+
+int packlib_content_dir_create(const char *name, package_content_dir_t *);
+int packlib_content_file_create(const char *name, const void *data, size_t size, package_content_file_t *);
+int packlib_content_file_from_fd(int fd, package_content_file_t *);
+int packlib_content_file_from_path(const char *path, package_content_file_t *);
+int packlib_content_symlink_create(const char *name, const char *target, package_content_file_t *);
+int packlib_package_content_deld(package_content_dir_t *, const char *);
+int packlib_package_content_delf(package_content_dir_t *, const char *);
+int packlib_content_rename(package_content_dir_t *, const char *, const char *);
+int packlib_package_content_lookup(const package_t *, const char *, package_content_file_t *);
+const char *packlib_content_name(const package_content_file_t *);
+int packlib_content_is_dir(const package_content_dir_t *);
+int packlib_content_stat(const package_content_file_t *, packlib_stat_t *);
+int packlib_content_chmod(package_content_file_t *, unsigned mode);
+int packlib_content_set_mtime(package_content_file_t *, long long mtime);
+int packlib_content_readf_at(const package_content_file_t *, size_t off, size_t *size, char **data);
+int packlib_content_writef_at(const package_content_file_t *, size_t off, const void *data, size_t size);
+int packlib_content_fd2f(int fd, package_content_file_t *);
+
+/* install / verify */
+
+int packlib_install_dst_create(const char *root, package_install_dst_t *);
+void packlib_install_dst_destroy(package_install_dst_t *);
+int packlib_install_dst_set_root(package_install_dst_t *, const char *);
+int packlib_install_dst_set_flags(package_install_dst_t *, unsigned flags);
+int packlib_package_verify(const package_t *, package_install_dst_t);
+int packlib_package_install_check(const package_t *, package_install_dst_t);
+
+/* transactions */
+
+int packlib_transaction_create(packlib_transaction_t *);
+void packlib_transaction_destroy(packlib_transaction_t *);
+int packlib_transaction_add(packlib_transaction_t *, const package_t *);
+int packlib_transaction_commit(packlib_transaction_t *, package_install_dst_t);
+
+/* errors / init */
+
+const char *packlib_strerror(int rc);
+int packlib_init(void);
+void packlib_shutdown(void);
+
+/* architecture boundary */
+
+.so module exports only:
+    packlib_package_fload
+    packlib_package_mload
+    packlib_package_fflush
+    packlib_package_mflush
+optional:
+    packlib_module_name
+
+The library loads one .so explicitly with dlopen(RTLD_NOW | RTLD_LOCAL),
+builds a private per-instance vtable with dlsym(name), and keeps it in
+package_parser_t._impl. No registry, no fallback, no background processes.
+packlib_module_symbol(parser, name) is the explicit, caller-driven way for a
+sibling library to take more symbols from that same dlopen instance.
+Everything else (metadata, versions, arch names, content tree, dependencies,
+install/remove/verify, transactions) is implemented in the library.
+Internal pk_* helpers are hidden by packlib.map; only packlib_* is exported.

@@ -1,0 +1,6 @@
+PACKLIB_1.0 {
+    global:
+        packlib_*;
+    local:
+        *;
+};

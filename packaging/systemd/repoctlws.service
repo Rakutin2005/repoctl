@@ -1,0 +1,19 @@
+[Unit]
+Description=repoctl HTTP/REST gateway
+After=repoctld.service sssd.service
+Wants=repoctld.service
+
+[Service]
+Type=simple
+User=repoctlws
+Group=repoctl
+ExecStartPre=/usr/sbin/repoctlws -t -c /etc/repoctl/repoctlws.conf
+ExecStart=/usr/sbin/repoctlws -c /etc/repoctl/repoctlws.conf
+Restart=on-failure
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

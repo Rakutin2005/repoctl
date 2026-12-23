@@ -1,0 +1,47 @@
+# Static, pull-only Docker Registry v2 served from a repoctl docker
+# repository directory (the one containing v2/ and pool/).
+#
+#   docker pull <host>/<name>:<tag>
+#
+# Docker requires HTTPS for non-loopback registries: terminate TLS here
+# (listen 443 ssl; ssl_certificate ...) or add the host to the daemon's
+# "insecure-registries".
+server {
+    listen 80;
+    server_name registry.example.org;
+    root /var/lib/repoctl/docker/images;        # repository directory
+
+    add_header Docker-Distribution-API-Version registry/2.0 always;
+
+    # API version check
+    location = /v2/ {
+        default_type application/json;
+        return 200 '{}';
+    }
+    location = /v2/_catalog {
+        types { } default_type application/json;
+    }
+    location ~ ^/v2/.+/tags/list$ {
+        types { } default_type application/json;
+    }
+    # manifests are stored as OCI image manifests (one media type)
+    location ~ "^/v2/.+/manifests/(sha256:[a-f0-9]{64})$" {
+        types { } default_type application/vnd.oci.image.manifest.v1+json;
+        add_header Docker-Distribution-API-Version registry/2.0 always;
+        add_header Docker-Content-Digest $1 always;
+    }
+    location ~ ^/v2/.+/manifests/ {
+        types { } default_type application/vnd.oci.image.manifest.v1+json;
+    }
+    location ~ "^/v2/.+/blobs/(sha256:[a-f0-9]{64})$" {
+        types { } default_type application/octet-stream;
+        add_header Docker-Distribution-API-Version registry/2.0 always;
+        add_header Docker-Content-Digest $1 always;
+    }
+    # read-only: no uploads through the static server
+    location /v2/ {
+        limit_except GET HEAD { deny all; }
+    }
+    # raw image archives and temporary files are not part of the API
+    location ~ /\. { deny all; }
+}

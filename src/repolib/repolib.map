@@ -1,0 +1,6 @@
+REPOLIB_1.0 {
+    global:
+        repolib_*;
+    local:
+        *;
+};

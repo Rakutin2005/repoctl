@@ -1,0 +1,141 @@
+repolib — repository-level abstraction built on top of packlib.
+
+Scope
+-----
+packlib works with ONE package. repolib works with a REPOSITORY of packages:
+a named register of package records, each record owning a singly linked
+version line, an internal dependency graph, and summary formation.
+repolib never parses a package format itself and never executes or renders
+anything implicitly.
+
+Runtime contract (strict)
+-------------------------
+* no global variables, no static local variables, no hidden cache/registry;
+* no fixed-size local buffers: every string/array is heap memory owned by an
+  explicit object or returned to the caller through an out-parameter;
+* every function is called directly by the developer or from another explicit
+  function; there are no callbacks, hooks, constructors or background work;
+* 0 bytes of library-owned runtime state: all state lives in objects created
+  and destroyed by the developer.
+
+Types
+-----
+    repolib_repository_t          (opaque owner of name + register)
+    repolib_package_record_t      (name + version line + next record)
+        repolib_version_node_t    (one version; singly linked via next)
+            package_meta_ver_t    (borrowed from packlib/types.h)
+            const package_t *     (borrowed or cloned per entry flags)
+    repolib_dependency_graph_t    (opaque, built on demand)
+    repolib_summary_t             (opaque, built on demand)
+    repolib_entry_flag_t
+    repolib_error_t
+
+Lifecycle / ownership
+---------------------
+    int  repolib_repository_create(const char *, repolib_repository_t **);
+    void repolib_repository_destroy(repolib_repository_t *);
+    int  repolib_repository_clone(const repolib_repository_t *, repolib_repository_t **);
+    int  repolib_repository_set_name(repolib_repository_t *, const char *);
+    int  repolib_repository_name(const repolib_repository_t *, char **);
+    int  repolib_repository_set_parser(repolib_repository_t *, const package_parser_t *);
+    const package_parser_t *repolib_repository_parser(const repolib_repository_t *);
+    int  repolib_repository_stats(const repolib_repository_t *, size_t *, size_t *, size_t *);
+    void repolib_string_free(char *);
+
+Register
+--------
+    int  repolib_repository_record_add(repolib_repository_t *, const char *, repolib_package_record_t **);
+    int  repolib_repository_record_find(const repolib_repository_t *, const char *, repolib_package_record_t **);
+    int  repolib_repository_record_remove(repolib_repository_t *, const char *, repolib_package_record_t **);
+    int  repolib_repository_records(const repolib_repository_t *, repolib_package_record_t ***, size_t *);
+    void repolib_repository_records_free(repolib_package_record_t **);
+    void repolib_package_record_free(repolib_package_record_t *);
+
+Version line (one singly linked list per record)
+------------------------------------------------
+    int  repolib_version_node_create(const package_t *, unsigned, repolib_version_node_t **);
+    void repolib_version_node_free(repolib_version_node_t *);
+    int  repolib_version_line_insert(repolib_package_record_t *, repolib_version_node_t *, repolib_version_node_t *);
+    int  repolib_version_line_insert_sorted(repolib_package_record_t *, repolib_version_node_t *);
+    int  repolib_version_line_remove(repolib_package_record_t *, repolib_version_node_t *);
+    int  repolib_version_line_find(const repolib_package_record_t *, const package_meta_ver_t *, repolib_version_node_t **);
+    int  repolib_version_line_best(const repolib_package_record_t *, repolib_version_node_t **);
+    int  repolib_version_line_list(const repolib_package_record_t *, repolib_version_node_t ***, size_t *);
+    void repolib_version_line_list_free(repolib_version_node_t **);
+
+Dependencies
+------------
+    int  repolib_repository_dependencies(const repolib_repository_t *, const char *,
+                                         const package_meta_ver_t *, package_dependency_t ***, size_t *);
+    void repolib_repository_dependencies_free(package_dependency_t **, size_t);
+    int  repolib_repository_missing(const repolib_repository_t *, const package_dependency_t *, int *);
+    int  repolib_repository_satisfies(const repolib_repository_t *, const char *,
+                                      const package_meta_ver_t *, const package_dependency_t *, int *);
+
+Dependency graph
+----------------
+    int  repolib_graph_build(const repolib_repository_t *, repolib_dependency_graph_t **);
+    void repolib_graph_destroy(repolib_dependency_graph_t *);
+    int  repolib_graph_node_count(const repolib_dependency_graph_t *, size_t *);
+    int  repolib_graph_edge_count(const repolib_dependency_graph_t *, size_t *);
+    int  repolib_graph_nodes(const repolib_dependency_graph_t *, repolib_package_record_t ***, size_t *);
+    void repolib_graph_nodes_free(repolib_package_record_t **);
+    int  repolib_graph_dependencies(const repolib_dependency_graph_t *, const char *, repolib_package_record_t ***, size_t *);
+    int  repolib_graph_dependents(const repolib_dependency_graph_t *, const char *, repolib_package_record_t ***, size_t *);
+    void repolib_graph_records_free(repolib_package_record_t **);
+    int  repolib_graph_has_cycle(const repolib_dependency_graph_t *, int *);
+    int  repolib_graph_topological(const repolib_dependency_graph_t *, repolib_package_record_t ***, size_t *);
+    void repolib_graph_topological_free(repolib_package_record_t **);
+
+Summary
+-------
+    int  repolib_summary_build(const repolib_repository_t *, const repolib_dependency_graph_t *, repolib_summary_t **);
+    void repolib_summary_destroy(repolib_summary_t *);
+    int  repolib_summary_counts(const repolib_summary_t *, size_t *, size_t *, size_t *, size_t *);
+    int  repolib_summary_architectures(const repolib_summary_t *, package_architecture_t **, size_t *);
+    void repolib_summary_architectures_free(package_architecture_t *);
+    int  repolib_summary_missing(const repolib_summary_t *, repolib_package_record_t ***, size_t *);
+    void repolib_summary_missing_free(repolib_package_record_t **);
+    int  repolib_summary_has_cycles(const repolib_summary_t *, int *);
+
+Filesystem / memory entry points (same module as packlib)
+---------------------------------------------------------
+    int  repolib_repository_fload(const package_parser_t *, const char *, repolib_repository_t **);
+    int  repolib_repository_fflush(const package_parser_t *, repolib_repository_t *, const char *);
+    int  repolib_repository_mload(const package_parser_t *, const char *, size_t, repolib_repository_t **);
+    int  repolib_repository_mflush(const package_parser_t *, repolib_repository_t *, size_t *, char **);
+    void repolib_repository_mflush_free(char *);
+
+Render / serialization entry points (same module as packlib)
+-------------------------------------------------------------
+    int  repolib_repository_render(const repolib_repository_t *, const package_parser_t *, const char *, size_t *, char **);
+    int  repolib_registry_render(const repolib_repository_t *, const package_parser_t *, const char *, size_t *, char **);
+    int  repolib_graph_render(const repolib_dependency_graph_t *, const package_parser_t *, const char *, size_t *, char **);
+    int  repolib_summary_render(const repolib_summary_t *, const package_parser_t *, const char *, size_t *, char **);
+    void repolib_render_free(char *);
+
+Errors / init
+-------------
+    const char *repolib_strerror(int rc);
+    int repolib_init(void);
+    void repolib_shutdown(void);
+
+Module boundary
+---------------
+repolib does NOT open a .so and does NOT define a second parser type.
+Every file/memory/render operation takes the very same `const package_parser_t *`
+that packlib uses. The concrete entry points are taken explicitly from that
+parser's dlopen instance with `packlib_module_symbol(parser, name)`:
+
+    repolib_repository_fload
+    repolib_repository_fflush
+    repolib_repository_mload
+    repolib_repository_mflush
+    repolib_repository_render
+    repolib_registry_render
+    repolib_graph_render
+    repolib_summary_render
+
+Missing symbol => REPOLIB_ERR_NOT_IMPLEMENTED. No fallback, no auto-detection.
+Consumers add both packlib/include and repolib/include to the include path.
+Internal rp_* helpers are local via repolib.map; only repolib_* is exported.

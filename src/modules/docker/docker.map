@@ -1,0 +1,8 @@
+docker_1.0 {
+    global:
+        packlib_*;
+        repolib_*;
+        docker_*;
+    local:
+        *;
+};

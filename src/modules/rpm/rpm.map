@@ -1,0 +1,8 @@
+rpm_1.0 {
+    global:
+        packlib_*;
+        repolib_*;
+        rpm_memory_*;
+    local:
+        *;
+};

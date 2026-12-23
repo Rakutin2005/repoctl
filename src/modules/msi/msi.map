@@ -1,0 +1,8 @@
+msi_1.0 {
+    global:
+        packlib_*;
+        repolib_*;
+        msi_*;
+    local:
+        *;
+};

@@ -1,0 +1,8 @@
+pacman_1.0 {
+    global:
+        packlib_*;
+        repolib_*;
+        pacman_*;
+    local:
+        *;
+};
